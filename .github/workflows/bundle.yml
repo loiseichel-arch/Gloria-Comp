@@ -1,0 +1,136 @@
+# Planet Gloria bundle: ONE installer for the four plugins.
+#   Mac     : PlanetGloria-<date>-mac.dmg            (GloriaComp, GloriaVerb, GloriaSat, GloriaVib;
+#             VST3, AU, app ticked, AAX unticked; universal, macOS 11+)
+#   Windows : PlanetGloria-<date>-windows-setup.exe  (VST3 + app ticked, AAX unticked; 64-bit)
+# Each plugin is built from the newest code of its own repository.
+# Runs every night (only useful when something changed, but it costs
+# nothing on public repositories), at every push to GloriaComp, and by hand
+# from the Actions tab ("Run workflow").
+# Direct links (no GitHub login): see the "telechargements" page of the
+# project, or https://nightly.link/loiseichel-arch/gloria-comp/workflows/bundle/main
+
+name: Bundle
+
+on:
+  workflow_dispatch:
+  push:
+    branches: [main]
+  schedule:
+    - cron: "17 3 * * *"
+
+jobs:
+  build:
+    strategy:
+      fail-fast: false
+      matrix:
+        plugin:
+          - { name: GloriaComp, repo: gloria-comp }
+          - { name: GloriaVerb, repo: gloriaverb }
+          - { name: GloriaSat,  repo: slapdash }
+          - { name: GloriaVib,  repo: malade }
+        os: [macos-15, windows-latest]
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 60
+    env:
+      NAME: ${{ matrix.plugin.name }}
+
+    steps:
+      - name: Get the code of ${{ matrix.plugin.name }}
+        uses: actions/checkout@v4
+        with:
+          repository: loiseichel-arch/${{ matrix.plugin.repo }}
+
+      - name: Build (Mac, universal, macOS 11+)
+        if: runner.os == 'macOS'
+        run: |
+          set -e
+          cmake -B build -G Xcode -DCMAKE_OSX_ARCHITECTURES="arm64;x86_64" -DCMAKE_OSX_DEPLOYMENT_TARGET=11.0
+          cmake --build build --config Release --parallel -- -quiet
+          R=build/${NAME}_artefacts/Release
+          for b in "$R/VST3/$NAME.vst3" "$R/AU/$NAME.component" "$R/AAX/$NAME.aaxplugin" "$R/Standalone/$NAME.app"; do
+            [ -d "$b" ] || continue
+            archs=$(lipo -archs "$b/Contents/MacOS/$NAME")
+            case "$archs" in *arm64*x86_64*|*x86_64*arm64*) ;; *) echo "::error::$(basename "$b") is not universal ($archs)"; exit 1;; esac
+            codesign --force --deep --sign - "$b"
+          done
+          mkdir -p out
+          sed -n 's/^project ([A-Za-z]* VERSION \([0-9.]*\).*/\1/p' CMakeLists.txt > "$R/VERSION"
+          # tar keeps the bundles' links and permissions (an artifact zip does not)
+          tar -C "$R" -czf "out/$NAME-mac.tgz" VERSION $(cd "$R" && ls -d VST3 AU AAX Standalone 2>/dev/null)
+
+      - name: Build (Windows, 64-bit)
+        if: runner.os == 'Windows'
+        shell: pwsh
+        run: |
+          cmake -B build -A x64
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          cmake --build build --config Release --parallel
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          $R = "build\$($env:NAME)_artefacts\Release"
+          $v = (Select-String -Path CMakeLists.txt -Pattern '^project \(\w+ VERSION ([0-9.]+)').Matches[0].Groups[1].Value
+          Set-Content -Path "$R\VERSION" -Value $v -NoNewline
+          New-Item -ItemType Directory -Force out | Out-Null
+          $parts = @("VERSION") + (@("VST3","AAX","Standalone") | Where-Object { Test-Path "$R\$_" })
+          tar -C $R -czf "out\$($env:NAME)-windows.tgz" @parts
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+
+      - name: Keep it for the installer
+        uses: actions/upload-artifact@v4
+        with:
+          name: part-${{ matrix.plugin.name }}-${{ runner.os }}
+          path: out/*.tgz
+          retention-days: 2
+
+  installer-mac:
+    needs: build
+    runs-on: macos-15
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/download-artifact@v4
+        with:
+          pattern: part-*-macOS
+          path: parts
+          merge-multiple: true
+      - name: Make the installer (.dmg)
+        run: installer/bundle/make_bundle_dmg.sh parts out
+      - name: Publish the download
+        uses: actions/upload-artifact@v4
+        with:
+          name: PlanetGloria-mac      # no date: stable direct link
+          path: out/*.dmg
+          retention-days: 30
+
+  installer-windows:
+    needs: build
+    runs-on: windows-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/download-artifact@v4
+        with:
+          pattern: part-*-Windows
+          path: parts
+          merge-multiple: true
+      - name: Make the installer (.exe)
+        shell: pwsh
+        run: |
+          $defs = @()
+          foreach ($n in @("GloriaComp","GloriaVerb","GloriaSat","GloriaVib")) {
+            New-Item -ItemType Directory -Force "parts\$n" | Out-Null
+            tar -C "parts\$n" -xzf "parts\$n-windows.tgz"
+            if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+            $defs += "/DVer$n=$((Get-Content "parts\$n\VERSION" -Raw).Trim())"
+          }
+          $date = Get-Date -Format "yyyy-MM-dd"
+          choco install innosetup --no-progress -y | Out-Null
+          $iscc = Get-ChildItem "C:\Program Files*\Inno Setup*\ISCC.exe" | Select-Object -First 1
+          & $iscc.FullName "/DDate=$date" "/DPartsDir=$PWD\parts" @defs "/Oout" installer\bundle\bundle.iss
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          Get-ChildItem out
+      - name: Publish the download
+        uses: actions/upload-artifact@v4
+        with:
+          name: PlanetGloria-windows  # no date: stable direct link
+          path: out/*.exe
+          retention-days: 30
