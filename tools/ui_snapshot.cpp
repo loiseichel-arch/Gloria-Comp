@@ -81,6 +81,30 @@ static bool finite (const juce::AudioBuffer<float>& b)
     return true;
 }
 
+
+// A small "mix": kick, snare, a sung line and a bass line (deterministic).
+static float noiseAt (int i)
+{
+    uint32_t x = (uint32_t) i * 2654435761u + 0x9E3779B9u;
+    x ^= x >> 15; x *= 2246822519u; x ^= x >> 13; x *= 3266489917u; x ^= x >> 16;
+    return (float) (x & 0xFFFF) / 32767.5f - 1.0f;
+}
+static float music (int i, float level)
+{
+    const double t = i / fs, tp = juce::MathConstants<double>::twoPi;
+    const double tk = std::fmod (t, 0.5), ts = std::fmod (t + 0.5, 1.0);
+    double v = 0.6 * std::exp (-tk * 18.0) * std::sin (tp * (50.0 + 60.0 * std::exp (-tk * 40.0)) * tk);   // kick
+    v += 0.35 * std::exp (-ts * 25.0) * noiseAt (i);                                                         // snare
+    const double syl = 0.5 + 0.5 * std::sin (tp * 3.0 * t);                                                 // syllables
+    const double f0 = 220.0 * (1.0 + 0.01 * std::sin (tp * 5.5 * t));
+    double voice = 0;
+    for (int h = 1; h <= 8; ++h) voice += std::sin (tp * f0 * h * t) / (h * h * 0.6 + 0.4);
+    v += 0.25 * syl * syl * voice;
+    const double bn = std::fmod (t, 0.25);
+    v += 0.3 * std::exp (-bn * 6.0) * std::sin (tp * 55.0 * t) * (1.0 + 0.3 * std::sin (tp * 110.0 * t));   // bass
+    return (float) (level * v);
+}
+
 int main (int argc, char** argv)
 {
     juce::ScopedJuceInitialiser_GUI gui;
@@ -165,8 +189,7 @@ int main (int argc, char** argv)
 
     double spread = 0;
     for (auto a : levels) for (auto b : levels) spread = std::max (spread, std::abs (a - b));
-    std::printf ("  spread between the types at the same settings: %.1f dB\n", spread);
-    ok = ok && spread > 2.0;
+    std::printf ("  spread between the types on a held tone (not calibrated on this): %.1f dB\n", spread);
 
     // ---- Hi Boost: clean, no compression, -40 dBFS tones ----
     {
@@ -186,6 +209,106 @@ int main (int argc, char** argv)
         std::printf ("\n");
         const double b10 = resp (10000.0, 8.0f) - resp (10000.0, 0.0f), b1 = resp (1000.0, 8.0f) - resp (1000.0, 0.0f);
         ok = ok && b10 > 1.0 && b1 < 0.5;
+    }
+
+
+    // ---- the types sit at the same level on a mix, same settings, auto make-up off ----
+    // ("calibrate" as 2nd argument: prints the trims to put in Compressor.h)
+    {
+        const bool calibrate = argc > 2 && juce::String (argv[2]) == "calibrate";
+        std::array<double, 5> sum {};
+        int count = 0;
+        for (float thr : { -30.0f, -20.0f, -12.0f })
+            for (int step : { 1, 3, 5 })
+            {
+                std::array<double, 5> lv {};
+                for (int t = 0; t < 5; ++t)
+                {
+                    auto p = make();
+                    set (*p, chId (0, ch::type), (float) t);
+                    set (*p, chId (0, ch::threshold), thr);
+                    set (*p, chId (0, ch::ratio), (float) step);
+                    set (*p, chId (0, ch::autoGain), 0.0f);
+                    set (*p, chId (0, ch::sat), 0.0f);
+                    const auto o = run (*p, 4.0, [] (int i, float& l, float& r) { l = r = music (i, 0.5f); });
+                    lv[(size_t) t] = rmsDb (o, 0, 48000, 192000);
+                }
+                for (int t = 0; t < 5; ++t) sum[(size_t) t] += lv[(size_t) t] - lv[1];   // against VCA
+                ++count;
+            }
+        double worst = 0;
+        std::printf ("types on a mix, mean level against VCA (9 settings):");
+        for (int t = 0; t < 5; ++t)
+        {
+            const double d = sum[(size_t) t] / count;
+            worst = std::max (worst, std::abs (d));
+            std::printf ("  %s %+.2f", typeNames()[t].toRawUTF8(), d);
+        }
+        std::printf (" dB\n");
+        if (calibrate)
+        {
+            std::printf ("trims to ADD to the current ones:");
+            for (int t = 0; t < 5; ++t) std::printf (" %s %+.2f", typeNames()[t].toRawUTF8(), -sum[(size_t) t] / count);
+            std::printf ("\n");
+            return 0;
+        }
+        ok = ok && worst < 0.5;
+    }
+
+    // ---- auto make-up: same level as the input, whatever Input, Ratio, Hi Boost, Sat ----
+    {
+        double worst = 0;
+        for (int t : { (int) vca, (int) variMu, (int) fet })
+            for (float in : { -12.0f, 0.0f, 12.0f })
+                for (int step : { 0, 3, 6, gloriaStep })
+                    for (float hi : { 0.0f, 6.0f })
+                    {
+                        auto p = make();
+                        set (*p, chId (0, ch::type), (float) t);
+                        set (*p, chId (0, ch::input), in);
+                        set (*p, chId (0, ch::threshold), -24.0f);
+                        set (*p, chId (0, ch::ratio), (float) step);
+                        set (*p, chId (0, ch::hiBoost), hi);
+                        set (*p, chId (0, ch::sat), hi > 0.0f ? 90.0f : 50.0f);
+                        const auto o = run (*p, 6.0, [] (int i, float& l, float& r) { l = r = music (i, 0.5f); });
+                        juce::AudioBuffer<float> ref (2, o.getNumSamples());
+                        for (int i = 0; i < o.getNumSamples(); ++i) { float l, r; l = r = music (i, 0.5f); ref.setSample (0, i, l); }
+                        const double d = rmsDb (o, 0, 4 * 48000, 6 * 48000) - rmsDb (ref, 0, 4 * 48000, 6 * 48000);
+                        worst = std::max (worst, std::abs (d));
+                        if (std::abs (d) > 0.5)
+                            std::printf ("  auto make-up off target: %s input %+.0f %s hi %.0f -> %+.2f dB\n", typeNames()[t].toRawUTF8(),
+                                         in, ratioNames()[step].toRawUTF8(), hi, d);
+                    }
+        std::printf ("auto make-up: largest level difference out vs in (72 cases, after 4 s): %.2f dB\n", worst);
+        ok = ok && worst < 0.5;
+    }
+
+    // ---- Sat: only the highs; the same drive at 4:1 and GLORIA! ----
+    {
+        auto harm = [&] (double hz, float sat, int step)
+        {
+            auto p = make();
+            set (*p, chId (0, ch::type), (float) vca);
+            set (*p, chId (0, ch::threshold), -24.0f);
+            set (*p, chId (0, ch::ratio), (float) step);
+            set (*p, chId (0, ch::sat), sat);
+            const auto o = run (*p, 1.0, tone (0.5, hz));
+            auto bin = [&] (double f)
+            {
+                double re = 0, im = 0;
+                for (int i = 24000; i < 48000; ++i) { const double w = twoPi * f * i / fs; re += o.getSample (0, i) * std::cos (w); im += o.getSample (0, i) * std::sin (w); }
+                return std::sqrt (re * re + im * im);
+            };
+            double h = 0;
+            for (int k = 2; k * hz < 23000.0; ++k) h += bin (hz * k) * bin (hz * k);
+            return 20.0 * std::log10 (std::sqrt (h) / bin (hz) + 1e-12);
+        };
+        const double low0 = harm (200.0, 0.0f, 3), low100 = harm (200.0, 100.0f, 3);
+        const double hi0 = harm (4000.0, 0.0f, 3), hi50 = harm (4000.0, 50.0f, 3), hi100 = harm (4000.0, 100.0f, 3);
+        const double hi50g = harm (4000.0, 50.0f, gloriaStep);
+        std::printf ("sat (VCA): 200 Hz harmonics %.1f dB (clean) -> %.1f dB (dirty); 4 kHz %.1f (clean) -> %.1f (base) -> %.1f dB (dirty); 4 kHz base at GLORIA! %.1f dB\n",
+                     low0, low100, hi0, hi50, hi100, hi50g);
+        ok = ok && low100 - low0 < 6.0 && hi50 > hi0 + 10.0 && hi100 > hi50 + 6.0 && std::abs (hi50g - hi50) < 3.0;
     }
 
     // ---- Mix 0 %: the untouched input (Input +12, Hi Boost +8 are not in it) ----

@@ -1,5 +1,5 @@
 // Parameters.h
-// Every automatable parameter of Gloria Comp, in one place.
+// Every automatable parameter of GloriaComp, in one place.
 //
 // Two identical channels: "c1_..." (L, Mid, or both sides in Stereo) and
 // "c2_..." (R or Side, used when the second channel is shown).
@@ -36,7 +36,7 @@ namespace ch
     inline constexpr const char* hpf       = "hpf";       // side-chain high-pass
     inline constexpr const char* tilt      = "tilt";      // side-chain tilt
     inline constexpr const char* listen    = "listen";    // hear the side-chain
-    inline constexpr const char* sat       = "sat";       // 0 clean .. 50 the type's own colour .. 100 dirty
+    inline constexpr const char* sat       = "sat";       // tube saturation of the highs: 0 clean .. 50 base .. 100 dirty
     inline constexpr const char* hiBoost   = "hiBoost";   // 18 kHz shelf, before the compressor
     inline constexpr const char* mix       = "mix";
     inline constexpr const char* output    = "output";
@@ -71,7 +71,7 @@ inline juce::String typeLine (int t)
     {
         case 0:  return "DIODE - thick and soft, rounded lows, rich harmonics";
         case 1:  return "VCA - dry and punchy, hard knee, transients pushed forward";
-        case 2:  return "FET - aggressive and fast, distortion grows with compression";
+        case 2:  return "FET - aggressive and fast, a gritty edge";
         case 3:  return "OPTO - smooth and slow, release that remembers, softened top";
         default: return "VARI-MU - warm tube glue, ratio rises the harder you push";
     }

@@ -5,6 +5,7 @@
 #include "ui/Components.h"
 #include "ui/ChannelPanel.h"
 #include "ui/PresetBar.h"
+#include "ui/Patina.h"
 
 // "show Side >" / "< hide Side": a hand-drawn text button.
 class SketchTextButton : public juce::Button
@@ -34,6 +35,7 @@ public:
     ~GloriaCompEditor() override;
 
     void paint (juce::Graphics&) override;
+    void paintOverChildren (juce::Graphics& g) override { patina.draw (g, getWidth(), getHeight()); }
     void resized() override;
 
 private:
@@ -50,6 +52,7 @@ private:
     SketchLookAndFeel laf;
     juce::SharedResourcePointer<sketch::Fonts> fonts;
     juce::TooltipWindow tooltips { this, 600 };
+    sketch::Patina patina { 0x436F6D70 };   // GloriaComp's own wear
 
     ResetToggle onSwitch { "on", true };
     PresetBar presetBar;

@@ -1,5 +1,5 @@
 // ChannelPanel.h
-// One channel of Gloria Comp. The two channels use this same panel, so they
+// One channel of GloriaComp. The two channels use this same panel, so they
 // look exactly alike:
 //   name + gain reduction meter
 //   the five types, and a line about the chosen one

@@ -114,10 +114,10 @@ void GloriaCompEditor::paint (juce::Graphics& g)
     g.fillAll (colour::paper);
     stroke (g, rectStroke ({ 7.0f, 7.0f, W - 14.0f, (float) H - 14.0f }, 11, 1.0f, 3.0f), 2.4f);
 
-    // Logo: Gloria in ink, Comp in red, slightly tilted.
+    // Logo: GloriaComp, "Gloria" in ink and "Comp" in red, slightly tilted.
     {
         const auto font = fonts->title (52.0f);
-        const float w1 = juce::GlyphArrangement::getStringWidth (font, "Gloria ");
+        const float w1 = juce::GlyphArrangement::getStringWidth (font, "Gloria");
         juce::Graphics::ScopedSaveState save (g);
         g.addTransform (juce::AffineTransform::rotation (-0.03f, (float) pad, 44.0f));
         g.setFont (font);

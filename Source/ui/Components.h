@@ -1,5 +1,5 @@
 // Components.h
-// Knobs, faders, switches and small buttons of Gloria Comp, all hand-drawn
+// Knobs, faders, switches and small buttons of GloriaComp, all hand-drawn
 // (taken from Slapdash).
 // Every control goes back to its default value on alt-click.
 

@@ -9,6 +9,7 @@ GloriaCompProcessor::GloriaCompProcessor()
                         .withOutput ("Output", juce::AudioChannelSet::stereo(), true)),
       apvts (*this, nullptr, "GloriaCompState", params::createLayout())
 {
+    presets.adoptOldFolder ("Gloria Comp");   // 0.1.0 was "Gloria Comp"
     presets.aroundLoad = [this] (const std::function<void()>& load) { LinkManager::Suspend s (link); load(); };
 
     auto get = [this] (const juce::String& p)
@@ -113,8 +114,8 @@ void GloriaCompProcessor::processBlock (juce::AudioBuffer<float>& buffer, juce::
         lastMode = mode;
     }
     const auto s0 = readSettings (0);
-    chans[0].set (s0, n);
-    if (twoCh) chans[1].set (own2 ? readSettings (1) : s0, n);
+    chans[0].set (s0);
+    if (twoCh) chans[1].set (own2 ? readSettings (1) : s0);
 
     // ---- Oversampled section ----
     auto up = oversampling->processSamplesUp (block);

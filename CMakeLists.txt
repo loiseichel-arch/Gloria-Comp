@@ -6,7 +6,7 @@ cmake_minimum_required (VERSION 3.22)
 set (CMAKE_OSX_ARCHITECTURES "arm64;x86_64" CACHE STRING "")
 set (CMAKE_OSX_DEPLOYMENT_TARGET "11.0" CACHE STRING "")
 
-project (GloriaComp VERSION 0.1.0 LANGUAGES C CXX)
+project (GloriaComp VERSION 0.2.0 LANGUAGES C CXX)
 
 set (CMAKE_CXX_STANDARD 17)
 set (CMAKE_CXX_STANDARD_REQUIRED ON)
@@ -37,7 +37,7 @@ juce_add_plugin (GloriaComp
     PLUGIN_MANUFACTURER_CODE  Pglo
     PLUGIN_CODE               Glcm
     PRODUCT_NAME              "GloriaComp"
-    PLUGIN_NAME               "Gloria Comp"
+    PLUGIN_NAME               "GloriaComp"
     FORMATS                   AAX AU VST3 Standalone
     IS_SYNTH                  FALSE
     NEEDS_MIDI_INPUT          FALSE
@@ -97,7 +97,7 @@ if (GLORIACOMP_TESTS AND UNIX AND NOT APPLE)
     target_sources (ui_snapshot PRIVATE tools/ui_snapshot.cpp Source/PluginProcessor.cpp
                     Source/PluginEditor.cpp Source/ui/SketchLookAndFeel.cpp)
     target_include_directories (ui_snapshot PRIVATE Source)
-    target_compile_definitions (ui_snapshot PRIVATE JucePlugin_Name="Gloria Comp" JucePlugin_VersionString="${PROJECT_VERSION}"
+    target_compile_definitions (ui_snapshot PRIVATE JucePlugin_Name="GloriaComp" JucePlugin_VersionString="${PROJECT_VERSION}"
                                 JUCE_ALSA=0 JUCE_JACK=0 JUCE_WEB_BROWSER=0 JUCE_USE_CURL=0 GLORIACOMP_HAS_FONTS=1)
     target_link_libraries (ui_snapshot PRIVATE GloriaCompAssets juce::juce_audio_utils juce::juce_dsp
                            juce::juce_recommended_config_flags)

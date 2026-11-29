@@ -49,7 +49,7 @@ public:
     juce::AudioProcessorValueTreeState apvts;
     LinkManager link { apvts };
     // a preset recalls everything but "on"; link does not copy a preset's values to the other channel
-    PresetManager presets { apvts, "Gloria Comp", { params::id::active } };
+    PresetManager presets { apvts, "GloriaComp", { params::id::active } };
 
 private:
     static constexpr int C = params::numChannels;
