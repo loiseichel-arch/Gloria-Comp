@@ -18,11 +18,8 @@ GloriaCompEditor::GloriaCompEditor (GloriaCompProcessor& p)
 
     addAndMakeVisible (modeSelector);
 
-    showButton.onClick = [this] { toggleSecond(); };
-    addAndMakeVisible (showButton);
-
     linkButton.attach (st, pid::link);
-    linkButton.setTooltip ("the two channels move together, keeping their offsets (alt-click to reset)");
+    linkButton.setTooltip ("the settings of the two channels move together, keeping their offsets (alt-click to reset)");
     addChildComponent (linkButton);
 
     addAndMakeVisible (panel1);
@@ -38,21 +35,25 @@ GloriaCompEditor::~GloriaCompEditor()
     setLookAndFeel (nullptr);
 }
 
-// Show: the second channel starts as a copy of the first (so the sound does
-// not jump), then has its own settings. Hide: it follows the first again.
-void GloriaCompEditor::toggleSecond()
+// The second channel (R / Side) follows the mode: shown in dual mono and M/S,
+// hidden in stereo. When it appears it starts as a copy of the first (so the
+// sound does not jump), then has its own settings. Back in stereo it goes,
+// and the next time it starts from a fresh copy again.
+void GloriaCompEditor::syncSecond (bool mono, int mode)
 {
+    if (mono) return;   // a mono track: nothing to show
     auto& st = proc.apvts;
     const bool open = paramValue (st.getParameter (pid::second)) > 0.5f;
-    if (! open)
+    const bool want = mode != params::stereo;
+    if (want == open) return;
+    if (want)
     {
         LinkManager::Suspend noLink (proc.link);
         for (auto* name : params::ch::all)
             setParam (st.getParameter (params::chId (1, name)),
                       paramValue (st.getParameter (params::chId (0, name))));
     }
-    setParam (st.getParameter (pid::second), open ? 0.0f : 1.0f);
-    updateLayout (true);
+    setParam (st.getParameter (pid::second), want ? 1.0f : 0.0f);
 }
 
 void GloriaCompEditor::updateLayout (bool force)
@@ -60,6 +61,7 @@ void GloriaCompEditor::updateLayout (bool force)
     auto& st = proc.apvts;
     const bool mono = proc.isMono();
     const int mode = mono ? (int) params::stereo : juce::roundToInt (paramValue (st.getParameter (pid::mode)));
+    syncSecond (mono, mode);
     const bool canOpen = ! mono && mode != params::stereo;
     const bool second = canOpen && paramValue (st.getParameter (pid::second)) > 0.5f;
     if (! force && mode == shownMode && second == shownSecond && mono == shownMono)
@@ -73,12 +75,6 @@ void GloriaCompEditor::updateLayout (bool force)
     else                               panel1.setTitle (mode == params::midSide ? "Mid / Side" : "L / R", "same settings, each its own detector");
     panel2.setTitle (other, {});
 
-    showButton.setEnabled (canOpen);
-    showButton.setButtonText (canOpen ? (second ? "< hide " + other : "show " + other + " >")
-                                      : juce::String ("second channel: dual mono or M/S"));
-    showButton.setTooltip (canOpen ? (second ? "hide " + other + ": it follows the first channel again"
-                                             : "give " + other + " its own settings (starts as a copy)")
-                                   : juce::String ("only in dual mono or M/S"));
     modeSelector.setEnabled (! mono);
     modeSelector.setAlpha (mono ? 0.4f : 1.0f);
     linkButton.setVisible (second);
@@ -141,9 +137,7 @@ void GloriaCompEditor::resized()
 
     const int selW = modeSelector.idealWidth();
     modeSelector.setBounds (pad, 112, selW, 30);
-    const int showW = shownMono || shownMode == params::stereo ? 230 : 120;
-    showButton.setBounds (modeSelector.getRight() + 14, 112, showW, 30);
-    linkButton.setBounds (showButton.getRight() + 12, 111, 100, 32);
+    linkButton.setBounds (modeSelector.getRight() + 14, 111, 190, 32);
 
     panel1.setBounds (pad, panelY, ChannelPanel::preferredWidth, ChannelPanel::preferredHeight);
     panel2.setBounds (pad + ChannelPanel::preferredWidth + gap, panelY, ChannelPanel::preferredWidth, ChannelPanel::preferredHeight);

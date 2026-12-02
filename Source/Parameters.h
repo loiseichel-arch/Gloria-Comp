@@ -20,7 +20,7 @@ namespace id
 {
     inline constexpr const char* active = "active";   // On / bypass of the whole plugin
     inline constexpr const char* mode   = "mode";     // Dual mono / Stereo / M/S
-    inline constexpr const char* second = "second";   // second channel shown (own settings)
+    inline constexpr const char* second = "second";   // second channel shown (own settings): follows the mode since 0.3 (dual mono / M/S)
     inline constexpr const char* link   = "link";     // the two channels move together, offsets kept
 }
 
@@ -140,7 +140,7 @@ inline juce::AudioProcessorValueTreeState::ParameterLayout createLayout()
     addBool (id::active, "On", true);
     layout.add (std::make_unique<AudioParameterChoice> (ParameterID { id::mode, 1 }, "Mode", modeNames(), stereo));
     addBool (id::second, "Second Channel", false);
-    addBool (id::link,   "Link", true);
+    addBool (id::link,   "Link Parameters", true);
 
     for (int c = 0; c < numChannels; ++c)
     {

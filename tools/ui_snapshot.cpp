@@ -410,6 +410,31 @@ int main (int argc, char** argv)
         ok = ok && saved && modified && loaded && recalled && onKept && init && deleted;
     }
 
+    // ---- the second channel follows the mode (0.3): opens as a copy in dual mono / M/S, goes in stereo ----
+    {
+        auto p = make();
+        set (*p, id::mode, (float) dualMono);
+        set (*p, id::second, 0.0f);
+        set (*p, id::link, 0.0f);
+        set (*p, chId (0, ch::threshold), -27.0f);
+        set (*p, chId (1, ch::threshold), -5.0f);
+        set (*p, id::link, 1.0f);
+        bool opened = false, copied = false, closed = false;
+        {
+            std::unique_ptr<juce::AudioProcessorEditor> ed (p->createEditor());
+            opened = get (*p, id::second) > 0.5f && ed->getWidth() > 1000;
+            copied = std::abs (get (*p, chId (1, ch::threshold)) + 27.0f) < 0.1f;
+            save (*ed, out + "/gc_dual_mono.png");
+        }
+        set (*p, id::mode, (float) stereo);
+        {
+            std::unique_ptr<juce::AudioProcessorEditor> ed (p->createEditor());
+            closed = get (*p, id::second) < 0.5f && ed->getWidth() < 700;
+        }
+        std::printf ("second channel: opens in dual mono %d (as a copy %d), goes in stereo %d\n", opened, copied, closed);
+        ok = ok && opened && copied && closed;
+    }
+
     // ---- pictures ----
     {
         auto p = make();

@@ -1,5 +1,7 @@
-# GloriaComp v0.2.0
+# GloriaComp v0.3.0
 
+
+**0.3.0** : le deuxième canal (R / Side) s'affiche tout seul en Dual mono et en M/S (plus de bouton « show Side ») ; « link » s'appelle maintenant **link parameters**.
 Compresseur de **Planet Gloria** (VST3, AU, AAX et une app autonome pour tester), écrit avec JUCE. Même famille visuelle que GloriaSat, GloriaVerb et GloriaVib : interface dessinée à la main sur fond écru, avec une patine d'usure très discrète (propre à chaque plugin).
 
 L'idée : des types de compression **simples mais colorés**, au caractère **poussé exprès**, pour qu'ils sonnent vraiment différemment. Les réglages restent en place quand on change de type, pour comparer à réglages égaux. Tous les réglages marchent sur tous les types : les types courbent les temps, le genou et le détecteur, et chacun a une couleur à lui, légère et fixe. **Les cinq types sortent au même niveau** à réglages égaux (calibrés sur un mix batterie / voix / basse), même sans auto make-up : on compare des caractères, pas des volumes.
@@ -29,19 +31,19 @@ Ordre : Input → Hi Boost → compression → make-up → couleur du type → S
 ## Stéréo
 
 - **Dual mono** : L et R ont chacun leur détecteur. **Stereo** : un seul détecteur pour les deux côtés (l'image reste en place). **M/S** : Mid et Side.
-- En Dual mono et M/S, **show R / show Side** déplie un deuxième panneau **identique** (la fenêtre s'élargit) : le deuxième canal a ses propres réglages, type compris. Au dépliage, il part d'une copie du premier (le son ne saute pas). Replié, il suit le premier canal.
-- **link** : les deux canaux bougent ensemble en gardant leur **écart**. Un réglage qui arrive en butée s'y arrête, l'autre continue, et l'écart revient quand on repart dans l'autre sens. Le type, listen et auto make-up restent indépendants. Seuls les gestes faits dans la fenêtre sont recopiés (l'automation de l'hôte est laissée telle quelle).
+- En **Dual mono** et en **M/S**, le deuxième panneau (R ou Side), **identique**, s'affiche tout seul (la fenêtre s'élargit) : le deuxième canal a ses propres réglages, type compris. Quand il apparaît, il part d'une copie du premier (le son ne saute pas). En **Stereo**, il disparaît ; en revenant en Dual mono ou M/S, il repart d'une copie fraîche du premier.
+- **link parameters** : les deux canaux bougent ensemble en gardant leur **écart**. Un réglage qui arrive en butée s'y arrête, l'autre continue, et l'écart revient quand on repart dans l'autre sens. Le type, listen et auto make-up restent indépendants. Seuls les gestes faits dans la fenêtre sont recopiés (l'automation de l'hôte est laissée telle quelle).
 
 ## En-tête
 
 - **on** : allume ou contourne tout le plugin (sans clic).
-- **Presets** : comme sur les autres plugins Planet Gloria (‹ ›, liste au clic sur le nom, **Save**, **Delete**, **Init**, astérisque quand un réglage a bougé). Un preset rappelle tout sauf le bouton on ; link ne recopie pas les valeurs d'un preset. Fichiers dans `Documents/Planet Gloria/GloriaComp/Presets` (ceux de la 0.1.0, rangés sous « Gloria Comp », y sont déplacés automatiquement).
+- **Presets** : comme sur les autres plugins Planet Gloria (‹ ›, liste au clic sur le nom, **Save**, **Delete**, **Init**, astérisque quand un réglage a bougé). Un preset rappelle tout sauf le bouton on ; link parameters ne recopie pas les valeurs d'un preset. Fichiers dans `Documents/Planet Gloria/GloriaComp/Presets` (ceux de la 0.1.0, rangés sous « Gloria Comp », y sont déplacés automatiquement).
 - **Alt/Option + clic** sur un réglage : retour à sa valeur par défaut.
 
 ## Compiler
 
 GitHub Actions fabrique à chaque push `GloriaComp-<version>-mac.dmg` (universel Apple Silicon + Intel, macOS 11+) et `GloriaComp-<version>-windows-setup.exe` (onglet Actions, « Artifacts »).
 
-Tests sous Linux (hors CI) : `cmake -B build -DGLORIACOMP_TESTS=ON && cmake --build build --target ui_snapshot`, puis `build/ui_snapshot_artefacts/Release/ui_snapshot /tmp` (vérifie le niveau des types, l'auto make-up, la Sat, GLORIA!, le Hi Boost, le Mix, le M/S, link et les presets, et enregistre des images de la fenêtre ; avec `calibrate` en 2e argument, recalcule les niveaux des types).
+Tests sous Linux (hors CI) : `cmake -B build -DGLORIACOMP_TESTS=ON && cmake --build build --target ui_snapshot`, puis `build/ui_snapshot_artefacts/Release/ui_snapshot /tmp` (vérifie le niveau des types, l'auto make-up, la Sat, GLORIA!, le Hi Boost, le Mix, le M/S, link parameters, le 2e canal automatique et les presets, et enregistre des images de la fenêtre ; avec `calibrate` en 2e argument, recalcule les niveaux des types).
 
 Polices Patrick Hand et Caveat intégrées (licence SIL Open Font License, voir `Assets/Fonts`).

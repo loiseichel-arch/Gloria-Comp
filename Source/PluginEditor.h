@@ -41,7 +41,7 @@ public:
 private:
     void timerCallback() override;
     void updateLayout (bool force);
-    void toggleSecond();
+    void syncSecond (bool mono, int mode);
 
     static constexpr int pad = 20, gap = 16, panelY = 150;
     static constexpr int W1 = pad * 2 + ChannelPanel::preferredWidth;
@@ -57,8 +57,7 @@ private:
     ResetToggle onSwitch { "on", true };
     PresetBar presetBar;
     ChoiceSelector modeSelector;
-    SketchTextButton showButton;
-    PillToggle linkButton { "link", true };
+    PillToggle linkButton { "link parameters", true };
     ChannelPanel panel1, panel2;
 
     int shownMode = -1;
