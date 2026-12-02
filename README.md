@@ -1,7 +1,7 @@
 # GloriaComp v0.3.0
 
-
 **0.3.0** : le deuxième canal (R / Side) s'affiche tout seul en Dual mono et en M/S (plus de bouton « show Side ») ; « link » s'appelle maintenant **link parameters**.
+
 Compresseur de **Planet Gloria** (VST3, AU, AAX et une app autonome pour tester), écrit avec JUCE. Même famille visuelle que GloriaSat, GloriaVerb et GloriaVib : interface dessinée à la main sur fond écru, avec une patine d'usure très discrète (propre à chaque plugin).
 
 L'idée : des types de compression **simples mais colorés**, au caractère **poussé exprès**, pour qu'ils sonnent vraiment différemment. Les réglages restent en place quand on change de type, pour comparer à réglages égaux. Tous les réglages marchent sur tous les types : les types courbent les temps, le genou et le détecteur, et chacun a une couleur à lui, légère et fixe. **Les cinq types sortent au même niveau** à réglages égaux (calibrés sur un mix batterie / voix / basse), même sans auto make-up : on compare des caractères, pas des volumes.

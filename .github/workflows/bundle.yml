@@ -18,8 +18,13 @@ on:
   schedule:
     - cron: "17 3 * * *"
 
+# The Mac parts are built on GitHub's Intel Macs (macos-15-intel): the Apple
+# Silicon ones (macos-15) are often busy, and a job that waits too long is
+# cancelled. Xcode makes the same universal plugin (arm64 + x86_64) on both.
+# Mac and Windows are independent: one side failing does not stop the other.
+
 jobs:
-  build:
+  build-mac:
     strategy:
       fail-fast: false
       matrix:
@@ -28,8 +33,68 @@ jobs:
           - { name: GloriaVerb, repo: gloriaverb }
           - { name: GloriaSat,  repo: slapdash }
           - { name: GloriaVib,  repo: malade }
-        os: [macos-15, windows-latest]
-    runs-on: ${{ matrix.os }}
+    runs-on: macos-15-intel
+    timeout-minutes: 60
+    env:
+      NAME: ${{ matrix.plugin.name }}
+
+    steps:
+      - name: Get the code of ${{ matrix.plugin.name }}
+        uses: actions/checkout@v4
+        with:
+          repository: loiseichel-arch/${{ matrix.plugin.repo }}
+
+      - name: Build (Mac, universal, macOS 11+)
+        if: runner.os == 'macOS'
+        run: |
+          set -e
+          cmake -B build -G Xcode -DCMAKE_OSX_ARCHITECTURES="arm64;x86_64" -DCMAKE_OSX_DEPLOYMENT_TARGET=11.0
+          cmake --build build --config Release --parallel -- -quiet
+          R=build/${NAME}_artefacts/Release
+          for b in "$R/VST3/$NAME.vst3" "$R/AU/$NAME.component" "$R/AAX/$NAME.aaxplugin" "$R/Standalone/$NAME.app"; do
+            [ -d "$b" ] || continue
+            archs=$(lipo -archs "$b/Contents/MacOS/$NAME")
+            case "$archs" in *arm64*x86_64*|*x86_64*arm64*) ;; *) echo "::error::$(basename "$b") is not universal ($archs)"; exit 1;; esac
+            codesign --force --deep --sign - "$b"
+          done
+          mkdir -p out
+          sed -n 's/^project ([A-Za-z]* VERSION \([0-9.]*\).*/\1/p' CMakeLists.txt > "$R/VERSION"
+          # tar keeps the bundles' links and permissions (an artifact zip does not)
+          tar -C "$R" -czf "out/$NAME-mac.tgz" VERSION $(cd "$R" && ls -d VST3 AU AAX Standalone 2>/dev/null)
+
+      - name: Build (Windows, 64-bit)
+        if: runner.os == 'Windows'
+        shell: pwsh
+        run: |
+          cmake -B build -A x64
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          cmake --build build --config Release --parallel
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          $R = "build\$($env:NAME)_artefacts\Release"
+          $v = (Select-String -Path CMakeLists.txt -Pattern '^project \(\w+ VERSION ([0-9.]+)').Matches[0].Groups[1].Value
+          Set-Content -Path "$R\VERSION" -Value $v -NoNewline
+          New-Item -ItemType Directory -Force out | Out-Null
+          $parts = @("VERSION") + (@("VST3","AAX","Standalone") | Where-Object { Test-Path "$R\$_" })
+          tar -C $R -czf "out\$($env:NAME)-windows.tgz" @parts
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+
+      - name: Keep it for the installer
+        uses: actions/upload-artifact@v4
+        with:
+          name: part-${{ matrix.plugin.name }}-${{ runner.os }}
+          path: out/*.tgz
+          retention-days: 2
+
+  build-windows:
+    strategy:
+      fail-fast: false
+      matrix:
+        plugin:
+          - { name: GloriaComp, repo: gloria-comp }
+          - { name: GloriaVerb, repo: gloriaverb }
+          - { name: GloriaSat,  repo: slapdash }
+          - { name: GloriaVib,  repo: malade }
+    runs-on: windows-latest
     timeout-minutes: 60
     env:
       NAME: ${{ matrix.plugin.name }}
@@ -82,8 +147,8 @@ jobs:
           retention-days: 2
 
   installer-mac:
-    needs: build
-    runs-on: macos-15
+    needs: build-mac
+    runs-on: macos-15-intel
     timeout-minutes: 30
     steps:
       - uses: actions/checkout@v4
@@ -102,7 +167,7 @@ jobs:
           retention-days: 30
 
   installer-windows:
-    needs: build
+    needs: build-windows
     runs-on: windows-latest
     timeout-minutes: 30
     steps:
